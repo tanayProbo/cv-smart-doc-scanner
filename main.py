@@ -19,13 +19,18 @@ def _make_demo_frame(t: int, w: int = 640, h: int = 480) -> np.ndarray:
 
 
 def _open_source(args):
+    import os
     if args.demo:
         return None, None
     if args.input:
+        if not os.path.exists(args.input):
+            raise FileNotFoundError(f"Input path not found: {args.input}")
         img = cv2.imread(args.input)
         if img is not None:
             return None, img
         cap = cv2.VideoCapture(args.input)
+        if not cap.isOpened():
+            raise RuntimeError(f"Failed to open video input: {args.input}")
         return cap, None
     cap = cv2.VideoCapture(args.camera)
     return cap, None
@@ -123,8 +128,12 @@ def main():
                 wg = cv2.cvtColor(warp, cv2.COLOR_BGR2GRAY)
                 warp = cv2.cvtColor(cv2.adaptiveThreshold(wg, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
                                                           cv2.THRESH_BINARY, 11, 7), cv2.COLOR_GRAY2BGR)
-            out[12:292, w - 232:w - 12] = warp
-            cv2.rectangle(out, (w - 232, 12), (w - 12, 292), (0, 255, 100), 2)
+            pw, ph = min(220, max(60, w // 3)), min(280, max(80, h - 40))
+            if pw != 220 or ph != 280:
+                warp = cv2.resize(warp, (pw, ph))
+            if h > ph + 16 and w > pw + 16:
+                out[12:12 + ph, w - 12 - pw:w - 12] = warp
+                cv2.rectangle(out, (w - 12 - pw, 12), (w - 12, 12 + ph), (0, 255, 100), 2)
         cv2.putText(out, "SMART DOC SCANNER  [b] toggle B&W", (12, h - 14),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
         return out
